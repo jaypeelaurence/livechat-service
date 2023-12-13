@@ -9,6 +9,7 @@ public class MessageDTO {
     private Long id;
     private String content;
     private LocalDateTime timestamp;
+    private String senderType;
 
     // Constructors, getters, and setters
 }

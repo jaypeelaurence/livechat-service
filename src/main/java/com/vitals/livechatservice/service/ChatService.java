@@ -62,6 +62,7 @@ public class ChatService {
 
     public void sendLastMessages(UUID userId) {
         List<ChatMessage> lastMessages = getLastTenMessages(userId);
+        System.out.println(lastMessages);
         for (ChatMessage message : lastMessages) {
             simpMessagingTemplate.convertAndSendToUser(userId.toString(), "/queue/history", message);
         }

@@ -34,10 +34,14 @@ public class ChatController {
 
         if (isAdminOrManager) {
             chatMessage.setSenderId(jwtService.extractUserIdFromToken(token)); // Set admin's UUID
+            chatMessage.setDisplayName(jwtService.getDisplayName(token));
             chatMessage.setSenderType("admin");
+            chatMessage.setReceiverType("user");
         } else {
             chatMessage.setSenderId(jwtService.extractUserIdFromToken(token)); // Set user's UUID
+            chatMessage.setDisplayName(jwtService.getDisplayName(token));
             chatMessage.setSenderType("user");
+            chatMessage.setReceiverType("admin");
         }
 
         chatService.handleIncomingMessage(chatMessage);

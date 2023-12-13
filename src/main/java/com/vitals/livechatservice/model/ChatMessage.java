@@ -20,11 +20,12 @@ public class ChatMessage {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    private String displayName;
     private UUID senderId; // ID of the user/admin who sent the message
     private String senderType; // 'guest', 'authenticated', or 'admin'
 
     private UUID receiverId; // ID of the user who is the recipient of the message
+    private String receiverType; // 'guest', 'authenticated', or 'admin'
     private String content;
     private LocalDateTime timestamp;
 

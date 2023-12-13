@@ -7,15 +7,13 @@ import com.vitals.livechatservice.service.ChatService;
 import com.vitals.livechatservice.utill.JwtService;
 import com.vitals.livechatservice.utill.Mapper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @RestController
@@ -28,24 +26,37 @@ public class AdminChatController {
     private final Mapper mapper;
     @GetMapping("/messages")
     public ResponseEntity<PagedResponseDTO<UserMessageDTO>> getUserMessages(
-            @RequestParam(defaultValue = "1") int page, // Set default page to 1
+            @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
 
         int zeroBasedPage = page - 1;
+        Pageable pageable = PageRequest.of(zeroBasedPage, size);
 
         Page<ChatMessage> chatMessagesPage = chatService.getAllMessages(zeroBasedPage, size);
 
+        // Group messages and get the latest message for each user
+        Map<UUID, ChatMessage> latestMessageByUser = chatMessagesPage.getContent().stream()
+                .filter(chatMessage -> "user".equals(chatMessage.getSenderType()) || "user".equals(chatMessage.getReceiverType())) // Filter messages sent or received by users
+                .collect(Collectors.toMap(
+                        chatMessage -> chatMessage.getReceiverId() != null ? chatMessage.getReceiverId() : chatMessage.getSenderId(),
+                        Function.identity(),
+                        (existing, replacement) -> existing.getTimestamp().isBefore(replacement.getTimestamp()) ? replacement : existing
+                ));
 
-        List<UserMessageDTO> userMessages = chatMessagesPage.getContent().stream()
+        // Convert the latest messages for each user to UserMessageDTO
+        List<UserMessageDTO> userMessages = latestMessageByUser.values().stream()
                 .map(chatMessage -> {
+                    UUID userId = chatMessage.getReceiverId() != null ? chatMessage.getReceiverId() : chatMessage.getSenderId();
+
                     UserDTO userDTO = new UserDTO();
-                    userDTO.setId(chatMessage.getSenderId());
-                    userDTO.setType(chatMessage.getSenderType());
+                    userDTO.setId(userId);
+                    userDTO.setDisplayName(chatMessage.getDisplayName());
 
                     MessageDTO messageDTO = new MessageDTO();
                     messageDTO.setId(chatMessage.getId());
                     messageDTO.setContent(chatMessage.getContent());
                     messageDTO.setTimestamp(chatMessage.getTimestamp());
+                    messageDTO.setSenderType(chatMessage.getSenderType());
 
                     UserMessageDTO userMessageDTO = new UserMessageDTO();
                     userMessageDTO.setUser(userDTO);
@@ -55,32 +66,11 @@ public class AdminChatController {
                 })
                 .collect(Collectors.toList());
 
-        PagedResponseDTO<UserMessageDTO> responseDTO = mapper.toPagedResponseDTO(chatMessagesPage.map(chatMessage -> {
-            UserDTO userDTO = new UserDTO();
-            userDTO.setId(chatMessage.getSenderId());
-            userDTO.setType(chatMessage.getSenderType());
+        Page<UserMessageDTO> userMessagesPage = new PageImpl<>(userMessages, pageable, latestMessageByUser.size());
 
-            MessageDTO messageDTO = new MessageDTO();
-            messageDTO.setId(chatMessage.getId());
-            messageDTO.setContent(chatMessage.getContent());
-            messageDTO.setTimestamp(chatMessage.getTimestamp());
-
-            UserMessageDTO userMessageDTO = new UserMessageDTO();
-            userMessageDTO.setUser(userDTO);
-            userMessageDTO.setLastMessage(messageDTO);
-
-            return userMessageDTO;
-        }));
+        PagedResponseDTO<UserMessageDTO> responseDTO = mapper.toPagedResponseDTO(userMessagesPage);
 
         return ResponseEntity.ok(responseDTO);
     }
     // Updated method to include userId as a parameter
-    @PostMapping("/respond")
-    public ResponseEntity<?> respondToMessage(@RequestHeader("Authorization") String token,
-                                              @RequestBody AdminResponseDTO content,
-                                              @RequestParam UUID userId) {
-        System.out.println("Responding to userId: " + userId + " with message: " + content);
-        chatService.directMessageToUser(jwtService.getUserID(token), userId,content.getContent());
-        return ResponseEntity.ok().build();
-    }
 }
