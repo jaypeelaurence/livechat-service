@@ -5,6 +5,7 @@ import com.vitals.livechatservice.interceptor.CustomHandshakeInterceptor;
 import com.vitals.livechatservice.utill.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.WebSocketHandler;
@@ -56,11 +57,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private Principal determinePrincipalFromToken(ServerHttpRequest request, Map<String, Object> attributes) {
         String token = extractToken(request);
-        System.out.println("Received token: " + token);
         if (token != null) {
             try {
-                UUID userId = jwtService.extractUserIdFromToken(token);
-                return () -> userId.toString();
+                if (jwtService.isTokenValid(token)) {
+                    UUID userId = jwtService.extractUserIdFromToken(token);
+                    return () -> userId.toString();
+                } else {
+                    // Handle token expiration
+                    // You can throw a custom exception or return a special Principal
+                    throw new CustomException("TOKEN_EXPIRED", "Token has expired", HttpStatus.UNAUTHORIZED);
+                }
             } catch (CustomException e) {
                 e.printStackTrace();
             }

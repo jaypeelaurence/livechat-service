@@ -23,15 +23,12 @@ public class ChatController {
     private final ChatService chatService;
     private final JwtService jwtService; // Inject the JwtService
     private final SimpMessagingTemplate simpMessagingTemplate;
-
     @MessageMapping("/sendMessage")
     @SendTo("/topic/public")
     public ChatMessage sendMessage(@Payload ChatMessage chatMessage, SimpMessageHeaderAccessor headerAccessor) {
         String token = (String) headerAccessor.getSessionAttributes().get("jwtToken");
         List<String> roles = (List<String>) headerAccessor.getSessionAttributes().get("roles");
-
         boolean isAdminOrManager = isAdmin(roles);
-
         if (isAdminOrManager) {
             chatMessage.setSenderId(jwtService.extractUserIdFromToken(token)); // Set admin's UUID
             chatMessage.setDisplayName(jwtService.getDisplayName(token));
@@ -43,17 +40,22 @@ public class ChatController {
             chatMessage.setSenderType("user");
             chatMessage.setReceiverType("admin");
         }
-
         chatService.handleIncomingMessage(chatMessage);
         return chatMessage;
     }
 
     @MessageMapping("/lastMessages")
     public void handleLastMessagesRequest(SimpMessageHeaderAccessor headerAccessor, @Header("destinationUser") Optional<UUID> destinationUserId) {
+        System.out.println("lastmessage");
         String token = (String) headerAccessor.getSessionAttributes().get("jwtToken");
-        UUID userId = destinationUserId.orElse(jwtService.extractUserIdFromToken(token));
-
-        chatService.sendLastMessages(userId);
+        if(destinationUserId != null) {
+            UUID userId = destinationUserId.orElse(jwtService.extractUserIdFromToken(token));
+            UUID adminID = jwtService.extractUserIdFromToken(token);
+            chatService.sendLastMessagesAdmin(userId,adminID);
+        }else {
+            UUID userId = jwtService.extractUserIdFromToken(token);
+            chatService.sendLastMessages(userId);
+        }
     }
 
     private boolean isAdmin(List<String> roles) {

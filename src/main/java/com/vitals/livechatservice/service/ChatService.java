@@ -41,20 +41,6 @@ public class ChatService {
         // Additional logic for incoming messages
     }
 
-    public void directMessageToUser(UUID adminId, UUID userId, String content) {
-        ChatMessage message = ChatMessage.builder()
-                .senderId(adminId)
-                .receiverId(userId)
-                .content(content)
-                .senderType("admin")
-                .timestamp(LocalDateTime.now())
-                .build();
-
-        chatMessageRepository.save(message); // Save the message to the database
-
-        // Then send the message to the user
-        simpMessagingTemplate.convertAndSendToUser(userId.toString(), "/queue/reply", message);
-    }
 
     public List<ChatMessage> getLastTenMessages(UUID userId) {
         return chatMessageRepository.findChatHistoryWithUser(userId);
@@ -62,9 +48,14 @@ public class ChatService {
 
     public void sendLastMessages(UUID userId) {
         List<ChatMessage> lastMessages = getLastTenMessages(userId);
-        System.out.println(lastMessages);
         for (ChatMessage message : lastMessages) {
             simpMessagingTemplate.convertAndSendToUser(userId.toString(), "/queue/history", message);
+        }
+    }
+    public void sendLastMessagesAdmin(UUID userId,UUID adminId) {
+        List<ChatMessage> lastMessages = getLastTenMessages(userId);
+        for (ChatMessage message : lastMessages) {
+            simpMessagingTemplate.convertAndSendToUser(adminId.toString(), "/queue/history", message);
         }
     }
     public List<ChatMessage> getMessagesForUser(UUID userId) {
